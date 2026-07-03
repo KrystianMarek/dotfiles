@@ -50,6 +50,20 @@ and commit in this repo.
 | `~/.zshrc` | `dot_zshrc` |
 | `~/.gitconfig` | `dot_gitconfig` |
 
+## Repo scripts
+
+Utility scripts live in `scripts/` (ignored by chezmoi, not deployed to `$HOME`):
+
+| Script | Purpose |
+|---|---|
+| `scripts/detect-terminal.sh` | Detect the current terminal emulator, shell, and env. Modes: `--id`, `--json`, or human summary. Canonical ids include `iterm2`, `wezterm`, `kitty`, `alacritty`, `ghostty`, `apple-terminal`, etc. |
+| `scripts/fix-terminal-font.sh` | Set a Nerd Font on the current terminal so glyphs render. Detects the terminal via `detect-terminal.sh`; automated for **iTerm2** today (defers the change until iTerm2 quits, since it rewrites its plist on quit; patches directly if not running). Env: `FONT_PS`, `FONT_SIZE`. |
+
+These are the building blocks for future auto-configuration: detect the user's
+terminal, then apply matching font/settings. To extend, add a new `case` branch
+in `fix-terminal-font.sh` per terminal id. Eventually these could be wired into
+a chezmoi `run_onchange_` script for automatic application on `chezmoi apply`.
+
 ## Session handover — current state
 
 - Repo initialized on `main`; chezmoi source dir configured and verified
