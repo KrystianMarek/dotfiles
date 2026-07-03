@@ -39,15 +39,12 @@ while IFS= read -r -d '' f; do
 	fi
 done < <(git diff --cached --name-only --diff-filter=ACM -z)
 
-if [ "$found" -eq 0 ]; then
-	exit 0
-fi
-
-if [ "$status" -ne 0 ]; then
+if [ "$found" -ne 0 ] && [ "$status" -ne 0 ]; then
 	echo "pre-commit: shellcheck reported issues; commit aborted." >&2
+	exit "$status"
 fi
 
-exit "$status"
+# Success: fall through so the beads integration section below runs.
 
 # --- BEGIN BEADS INTEGRATION v1.0.4 ---
 # This section is managed by beads. Do not remove these markers.

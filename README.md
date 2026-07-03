@@ -77,4 +77,21 @@ Listed in `.chezmoiignore`; used by the automation, not copied to `$HOME`.
 Chezmoi `run_onchange_*` scripts (at repo root) bootstrap Oh My Zsh, run the
 Brewfile install, and apply the terminal font on `chezmoi apply`.
 
+## Issue tracking
+
+This repo uses [beads](https://github.com/steveyegge/beads) (`bd`) for
+lightweight, dependency-aware issue tracking. Issues are stored in `.beads/`
+and exported to `.beads/issues.jsonl` (committed) on each commit.
+
+```bash
+bd list            # list issues
+bd ready           # issues with no unmet dependencies
+bd create "title"  # create an issue
+bd close <id>      # close an issue
+```
+
+Note: `bd init` sets `core.hooksPath` to `.beads/hooks`; the repo's
+`gitleaks` + `shellcheck` checks are preserved inside `.beads/hooks/pre-commit`
+(which also runs the beads export).
+
 For deeper details and session context, see `AGENTS.md`.
