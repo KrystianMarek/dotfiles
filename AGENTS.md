@@ -76,6 +76,10 @@ apply is safe (it no-ops when the font is already correct).
 - Repo initialized on `main`; chezmoi source dir configured and verified
   (`chezmoi diff` clean, source matches live `$HOME` files).
 - Imported so far: `~/.zshrc`, `~/.gitconfig`.
+- Terminal tooling landed and verified: `scripts/detect-terminal.sh`,
+  idempotent `scripts/fix-terminal-font.sh`, and the
+  `run_onchange_after_apply-terminal-font.sh.tmpl` hook that runs the fixer on
+  `chezmoi apply` (no-ops when the font already matches).
 
 ### Environment facts (this machine)
 
