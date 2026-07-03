@@ -1,0 +1,16 @@
+# Atuin shell history configuration.
+# Docs: https://docs.atuin.sh/configuration/config/
+
+## Search UI
+search_mode = "fuzzy"
+filter_mode = "global"
+style = "compact"
+inline_height = 20
+show_preview = true
+
+## Keep Enter as "run", press Tab to edit before running.
+enter_accept = false
+
+## Local-only by default; run `atuin login`/`atuin sync` to enable sync.
+auto_sync = false
+update_check = false

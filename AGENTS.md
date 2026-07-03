@@ -27,6 +27,13 @@ Personal software-development environment settings for macOS, managed with
   they are never deployed to `$HOME`.
 - Never commit secrets in plaintext. If secrets are ever needed, use chezmoi's
   encryption (age/GPG) rather than committing raw values.
+- **Warning: some config files embed secrets and must never be versioned in
+  git.** Be especially careful with files that hold tokens, passwords, private
+  keys, or other credentials, for example `~/.kube/config` (kubeconfig, holds
+  cluster tokens/client certs), `~/.ssh/*` (private keys), `~/.aws/credentials`,
+  `~/.docker/config.json`, `~/.config/gh/hosts.yml`, and `.env` files. Do not
+  `chezmoi add` these unless the sensitive values are encrypted first. When in
+  doubt, inspect a file's contents before tracking it.
 - Avoid em dashes in docs; prefer commas, parentheses, or separate sentences.
 
 ## Common commands
@@ -49,6 +56,10 @@ and commit in this repo.
 |---|---|
 | `~/.zshrc` | `dot_zshrc` |
 | `~/.gitconfig` | `dot_gitconfig` |
+| `~/.tmux.conf` | `dot_tmux.conf` |
+| `~/.config/starship.toml` | `dot_config/starship.toml` |
+| `~/.config/atuin/config.toml` | `dot_config/atuin/config.toml` |
+| `~/.config/kilo/kilo.jsonc` | `dot_config/kilo/kilo.jsonc` |
 
 ## Repo scripts
 
@@ -63,6 +74,84 @@ These are the building blocks for auto-configuration: detect the user's
 terminal, then apply matching font/settings. To extend, add a new `case` branch
 in `fix-terminal-font.sh` per terminal id.
 
+## Tooling: Brewfile + single brew wrapper
+
+This repo is **configuration-focused**; tool *installation* is centralized so
+config and packages stay separate but reproducible.
+
+- **`Brewfile`** (repo root, chezmoi-ignored) is the single source of truth for
+  CLI tools, casks, and taps. `brew bundle` is idempotent, so it lists tools
+  regardless of whether they are already installed.
+- **`scripts/install-tools.sh`** is the one brew wrapper: it runs
+  `brew bundle --file Brewfile`. Run it manually any time, or let chezmoi run it.
+- **`run_onchange_after_install-tools.sh.tmpl`** wires the wrapper into
+  `chezmoi apply`, embedding sha256 hashes of the Brewfile and the wrapper so it
+  re-runs only when either changes.
+- To add a tool: add a `brew "..."` / `cask "..."` line to the `Brewfile`. To
+  change *config*, edit the relevant `dot_*` file. Keep these two concerns
+  separate.
+
+Installed set covers modern CLI (ripgrep, fd, bat, jq, yq, git-delta, lazygit,
+gh, tealdeer, btop, dust, duf, procs, sd), shell/env (starship, atuin, direnv,
+mise, tmux), SRE/DevOps (k9s, stern, kubectx, kubecolor, helm, kustomize, kind,
+k3d, lazydocker, dive, ctop, opentofu, terraform-docs, awscli), and SecOps
+(gitleaks, trufflehog, trivy, checkov, tfsec, hadolint, shfmt, grype, syft,
+cosign, sops, age). The Brewfile stays tap-free so `brew bundle` runs
+non-interactively; upstream Terraform/tflint live behind third-party taps that
+need `brew trust` (commented instructions in the Brewfile).
+
+### Shell tool integrations
+
+`dot_zshrc` initializes `mise`, `direnv`, `zoxide`, and `atuin` via
+`command -v`-guarded `eval` lines (each a no-op if the tool is absent). `atuin`
+loads last because it rebinds Ctrl-R. `eza` is enabled as an OMZ plugin for its
+`ls` aliases. Prompt config lives in `dot_config/starship.toml` (k8s/aws modules
+enabled); git uses `git-delta` as pager (side-by-side) via `dot_gitconfig`.
+
+## Shell: Oh My Zsh + Starship
+
+The zsh config is built on **Oh My Zsh** (behavior: plugins, completions,
+aliases, keybindings) with **Starship** as the prompt. These have almost no
+overlap: the only shared concern is the prompt, so `ZSH_THEME=""` leaves the
+prompt entirely to Starship while OMZ owns everything else.
+
+- **Config source:** `dot_zshrc` holds the version-controlled `plugins=(...)`
+  list. To add/remove a plugin, edit that array (and, for external plugins, add
+  a clone line in the bootstrap script below).
+- **`~/.oh-my-zsh` is not tracked.** It is a git clone that self-updates
+  (`omz update`); committing it would bloat the repo. It is recreated on new
+  hosts by the bootstrap script.
+- **Bootstrap:** `run_onchange_before_install-oh-my-zsh.sh` runs during
+  `chezmoi apply`. It installs OMZ unattended (`KEEP_ZSHRC=yes RUNZSH=no
+  CHSH=no`, so it never clobbers our managed `.zshrc` or changes the login
+  shell), clones the external plugins (`zsh-autosuggestions`,
+  `zsh-syntax-highlighting`, `zsh-completions`, `fzf-tab`) into
+  `$ZSH_CUSTOM/plugins`, and `brew install`s the CLI tools the plugins need
+  (`fzf`, `zoxide`, `eza`). It is idempotent and re-runs only when its content
+  hash changes (bump the `bump-to-force-rerun` counter to force a rerun).
+- **Plugin ordering matters:** `fzf-tab` must load after `fzf` and before the
+  widget-wrapping plugins; `zsh-syntax-highlighting` must be **last** in the
+  array. `zoxide` is not an OMZ plugin; it is initialized via an `eval` line
+  guarded by `command -v zoxide`.
+
+## Git hooks
+
+A tracked pre-commit hook lives in `.githooks/pre-commit`. It runs, in order:
+1. **gitleaks** secret scan of staged changes (`gitleaks git --staged`, with a
+   fallback to the older `protect --staged`), aborting on any detected secret.
+2. **shellcheck** on staged `*.sh` files, aborting on any finding (chezmoi
+   `*.sh.tmpl` templates are skipped because they contain Go template syntax).
+
+Both tools are required; they are provided by the `Brewfile`.
+
+`core.hooksPath` is **local** git config and is not carried over by `git clone`,
+so on a fresh clone enable the hook once:
+
+```bash
+git config core.hooksPath .githooks   # point git at the tracked hooks dir
+scripts/install-tools.sh              # installs shellcheck + gitleaks (+ all tools)
+```
+
 ### Automatic application via chezmoi
 
 `run_onchange_after_apply-terminal-font.sh.tmpl` wires the fixer into
@@ -75,11 +164,21 @@ apply is safe (it no-ops when the font is already correct).
 
 - Repo initialized on `main`; chezmoi source dir configured and verified
   (`chezmoi diff` clean, source matches live `$HOME` files).
-- Imported so far: `~/.zshrc`, `~/.gitconfig`.
+- Imported so far: `~/.zshrc`, `~/.gitconfig`, `~/.config/kilo/kilo.jsonc`.
 - Terminal tooling landed and verified: `scripts/detect-terminal.sh`,
   idempotent `scripts/fix-terminal-font.sh`, and the
   `run_onchange_after_apply-terminal-font.sh.tmpl` hook that runs the fixer on
   `chezmoi apply` (no-ops when the font already matches).
+- Shell stack moved to **Oh My Zsh + Starship**: `dot_zshrc` carries the
+  `plugins=(...)` list and `run_onchange_before_install-oh-my-zsh.sh`
+  bootstraps OMZ and external plugins on apply.
+- Tooling centralized in a `Brewfile` + `scripts/install-tools.sh`, auto-run via
+  `run_onchange_after_install-tools.sh.tmpl` (dev/SRE/DevOps/SecOps toolset).
+- Config added: `dot_config/starship.toml`, `dot_tmux.conf`,
+  `dot_config/atuin/config.toml`, and `git-delta` in `dot_gitconfig`.
+- A tracked pre-commit hook lives in `.githooks/` running **gitleaks** +
+  **shellcheck** (enable per clone with `git config core.hooksPath .githooks`).
+- Git remote is set: `origin` at `ssh://git@git.gocy.org:2222/krystian/dotfiles.git`.
 
 ### Environment facts (this machine)
 
@@ -87,15 +186,17 @@ apply is safe (it no-ops when the font is already correct).
 - iTerm2 font was changed to **Hack Nerd Font Mono** (`HackNFM-Regular 12`) so
   Starship's Nerd Font glyphs render. Font files live in `~/Library/Fonts`
   (`font-hack-nerd-font` via brew).
-- Prompt: **Starship**, initialized in `~/.zshrc`, running on **defaults**
-  (no `~/.config/starship.toml` exists yet).
+- Prompt: **Starship**, initialized in `~/.zshrc`, config tracked at
+  `dot_config/starship.toml` (k8s/aws modules enabled).
+- Shell framework: **Oh My Zsh** (theme empty; Starship owns the prompt).
 
 ### Open / next steps
 
-- [ ] No git **remote** set and nothing pushed. Create remote, then
-  `git remote add origin <url>` and `git push -u origin main`.
-- [ ] **Starship** config not tracked (no file yet). Option: add a
-  version-controlled `dot_config/starship.toml`.
-- [ ] Other `~/.config` candidates not yet imported: `fish`, `iterm2`, `kilo`,
+- [ ] Run `chezmoi apply` to install the toolset (Brewfile) and apply new config
+  on this host, then open a new shell to confirm everything loads cleanly.
+- [ ] Nothing pushed yet. `git push -u origin main` when ready.
+- [ ] Optional: `atuin login`/`atuin sync` to enable synced history (off by
+  default).
+- [ ] Other `~/.config` candidates not yet imported: `fish`, `iterm2`,
   `packer`. Import selectively with `chezmoi add` if desired.
 - [ ] Consider a `.chezmoiignore` review as more files are added.

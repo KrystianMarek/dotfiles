@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Run gitleaks (secret scan) + shellcheck on staged changes before committing.
+# Tracked in the repo and wired via `git config core.hooksPath .githooks`.
+# Kept portable (no bash 4+ features) since macOS ships bash 3.2.
+set -euo pipefail
+
+if ! command -v shellcheck >/dev/null 2>&1; then
+	echo "pre-commit: shellcheck not found; install it (brew install shellcheck)." >&2
+	exit 1
+fi
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+	echo "pre-commit: gitleaks not found; install it (brew install gitleaks)." >&2
+	exit 1
+fi
+
+# 1. Secret scan of staged changes (blocks the commit on any leak).
+#    Newer gitleaks uses `git --staged`; older uses `protect --staged`.
+if gitleaks git --help >/dev/null 2>&1; then
+	gitleaks git --staged --no-banner --redact
+else
+	gitleaks protect --staged --no-banner --redact
+fi
+
+# 2. shellcheck staged shell scripts.
+# Staged files that are added, copied, or modified and end in .sh.
+# Chezmoi *.sh.tmpl templates contain Go template syntax and are skipped.
+status=0
+found=0
+while IFS= read -r -d '' f; do
+	case "$f" in
+	*.sh) ;;
+	*) continue ;;
+	esac
+	[ -f "$f" ] || continue
+	found=1
+	if ! shellcheck "$f"; then
+		status=1
+	fi
+done < <(git diff --cached --name-only --diff-filter=ACM -z)
+
+if [ "$found" -eq 0 ]; then
+	exit 0
+fi
+
+if [ "$status" -ne 0 ]; then
+	echo "pre-commit: shellcheck reported issues; commit aborted." >&2
+fi
+
+exit "$status"

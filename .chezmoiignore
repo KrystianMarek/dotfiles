@@ -1,4 +1,9 @@
 README.md
 AGENTS.md
+Brewfile
 scripts
 scripts/**
+.config/kilo/node_modules
+.config/kilo/node_modules/**
+.config/kilo/package.json
+.config/kilo/package-lock.json

@@ -1,0 +1,44 @@
+# Starship prompt configuration.
+# Docs: https://starship.rs/config/
+
+add_newline = true
+command_timeout = 1000
+
+[directory]
+truncation_length = 4
+truncate_to_repo = true
+
+[git_branch]
+symbol = " "
+
+[git_status]
+disabled = false
+
+[cmd_duration]
+min_time = 2000
+format = "took [$duration]($style) "
+
+# Show Kubernetes context/namespace (off by default in Starship).
+[kubernetes]
+disabled = false
+format = 'on [⎈ $context\($namespace\)](dimmed cyan) '
+
+# Cloud/runtime modules
+[aws]
+symbol = " "
+format = 'on [$symbol($profile )(\($region\) )]($style)'
+
+[docker_context]
+symbol = " "
+
+[terraform]
+format = 'via [$symbol$workspace]($style) '
+
+[python]
+symbol = " "
+
+[nodejs]
+symbol = " "
+
+[golang]
+symbol = " "

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#
+# Managed by chezmoi. Runs on `chezmoi apply` whenever this rendered script
+# changes. The embedded hashes make it re-run when the Brewfile or the wrapper
+# changes. `brew bundle` is idempotent, so running it on every relevant apply is
+# safe (it no-ops for tools already installed).
+#
+# Brewfile          sha256: {{ include "Brewfile" | sha256sum }}
+# install-tools.sh  sha256: {{ include "scripts/install-tools.sh" | sha256sum }}
+
+set -euo pipefail
+
+"{{ .chezmoi.sourceDir }}/scripts/install-tools.sh"

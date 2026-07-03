@@ -31,6 +31,7 @@ PLIST="$HOME/Library/Preferences/com.googlecode.iterm2.plist"
 PB=/usr/libexec/PlistBuddy
 LOG="${TMPDIR:-/tmp}/terminal-font-fix.log"
 
+# shellcheck disable=SC2009  # matching the full comm path is intentional here
 iterm2_running() { ps -Ao comm | grep -q "MacOS/iTerm2"; }
 
 ensure_font_installed() {
