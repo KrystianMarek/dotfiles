@@ -41,6 +41,19 @@ ensure_font_installed() {
   echo "Install it with: brew install font-hack-nerd-font" >&2
 }
 
+# Returns 0 if every iTerm2 profile already uses the target font (idempotency
+# guard). Returns non-zero if any profile differs or has no font set.
+iterm2_font_matches() {
+  local count i cur
+  count="$("$PB" -c "Print :'New Bookmarks'" "$PLIST" 2>/dev/null | grep -c "Guid =")" || count=0
+  [ "$count" -eq 0 ] && return 1
+  for ((i = 0; i < count; i++)); do
+    cur="$("$PB" -c "Print :'New Bookmarks':$i:'Normal Font'" "$PLIST" 2>/dev/null)" || return 1
+    [ "$cur" = "$FONT" ] || return 1
+  done
+  return 0
+}
+
 patch_iterm2_plist() {
   local count i key
   count="$("$PB" -c "Print :'New Bookmarks'" "$PLIST" 2>/dev/null | grep -c "Guid =")" || count=0
@@ -79,6 +92,10 @@ schedule_deferred_patch() {
 }
 
 fix_iterm2() {
+  if iterm2_font_matches; then
+    echo "iTerm2 font already set to '$FONT'; nothing to do."
+    return 0
+  fi
   ensure_font_installed
   if iterm2_running; then
     schedule_deferred_patch

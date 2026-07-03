@@ -57,12 +57,19 @@ Utility scripts live in `scripts/` (ignored by chezmoi, not deployed to `$HOME`)
 | Script | Purpose |
 |---|---|
 | `scripts/detect-terminal.sh` | Detect the current terminal emulator, shell, and env. Modes: `--id`, `--json`, or human summary. Canonical ids include `iterm2`, `wezterm`, `kitty`, `alacritty`, `ghostty`, `apple-terminal`, etc. |
-| `scripts/fix-terminal-font.sh` | Set a Nerd Font on the current terminal so glyphs render. Detects the terminal via `detect-terminal.sh`; automated for **iTerm2** today (defers the change until iTerm2 quits, since it rewrites its plist on quit; patches directly if not running). Env: `FONT_PS`, `FONT_SIZE`. |
+| `scripts/fix-terminal-font.sh` | Set a Nerd Font on the current terminal so glyphs render. Detects the terminal via `detect-terminal.sh`; automated for **iTerm2** today. **Idempotent**: if the font already matches it exits immediately (no plist patch, no deferred waiter). Otherwise it defers the change until iTerm2 quits (iTerm2 rewrites its plist on quit) or patches directly if iTerm2 is not running. Env: `FONT_PS`, `FONT_SIZE`. |
 
-These are the building blocks for future auto-configuration: detect the user's
+These are the building blocks for auto-configuration: detect the user's
 terminal, then apply matching font/settings. To extend, add a new `case` branch
-in `fix-terminal-font.sh` per terminal id. Eventually these could be wired into
-a chezmoi `run_onchange_` script for automatic application on `chezmoi apply`.
+in `fix-terminal-font.sh` per terminal id.
+
+### Automatic application via chezmoi
+
+`run_onchange_after_apply-terminal-font.sh.tmpl` wires the fixer into
+`chezmoi apply`. It calls `{{ .chezmoi.sourceDir }}/scripts/fix-terminal-font.sh`
+and embeds sha256 hashes of both scripts, so chezmoi re-runs it only when the
+scripts change. Because the fixer is idempotent, running it on every relevant
+apply is safe (it no-ops when the font is already correct).
 
 ## Session handover — current state
 
