@@ -192,9 +192,9 @@ apply is safe (it no-ops when the font is already correct).
 
 ### Open / next steps
 
-- [ ] Run `chezmoi apply` to install the toolset (Brewfile) and apply new config
-  on this host, then open a new shell to confirm everything loads cleanly.
-- [ ] Nothing pushed yet. `git push -u origin main` when ready.
+- [x] Toolset (Brewfile) installed and config applied on this host; verified via
+  `chezmoi diff` (clean) and a fresh-shell load check.
+- [x] Committed and pushed to `origin/main` (in sync).
 - [ ] Optional: `atuin login`/`atuin sync` to enable synced history (off by
   default).
 - [ ] Other `~/.config` candidates not yet imported: `fish`, `iterm2`,
