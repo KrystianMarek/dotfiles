@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Run gitleaks (secret scan) + shellcheck on staged changes before committing.
+# Tracked in the repo and wired via `git config core.hooksPath .githooks`.
+# Kept portable (no bash 4+ features) since macOS ships bash 3.2.
+set -euo pipefail
+
+if ! command -v shellcheck >/dev/null 2>&1; then
+	echo "pre-commit: shellcheck not found; install it (brew install shellcheck)." >&2
+	exit 1
+fi
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+	echo "pre-commit: gitleaks not found; install it (brew install gitleaks)." >&2
+	exit 1
+fi
+
+# 1. Secret scan of staged changes (blocks the commit on any leak).
+#    Newer gitleaks uses `git --staged`; older uses `protect --staged`.
+if gitleaks git --help >/dev/null 2>&1; then
+	gitleaks git --staged --no-banner --redact
+else
+	gitleaks protect --staged --no-banner --redact
+fi
+
+# 2. shellcheck staged shell scripts.
+# Staged files that are added, copied, or modified and end in .sh.
+# Chezmoi *.sh.tmpl templates contain Go template syntax and are skipped.
+status=0
+found=0
+while IFS= read -r -d '' f; do
+	case "$f" in
+	*.sh) ;;
+	*) continue ;;
+	esac
+	[ -f "$f" ] || continue
+	found=1
+	if ! shellcheck "$f"; then
+		status=1
+	fi
+done < <(git diff --cached --name-only --diff-filter=ACM -z)
+
+if [ "$found" -eq 0 ]; then
+	exit 0
+fi
+
+if [ "$status" -ne 0 ]; then
+	echo "pre-commit: shellcheck reported issues; commit aborted." >&2
+fi
+
+exit "$status"
+
+# --- BEGIN BEADS INTEGRATION v1.0.4 ---
+# This section is managed by beads. Do not remove these markers.
+if command -v bd >/dev/null 2>&1; then
+  export BD_GIT_HOOK=1
+  _bd_timeout=${BEADS_HOOK_TIMEOUT:-300}
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$_bd_timeout" bd hooks run pre-commit "$@"
+    _bd_exit=$?
+    if [ $_bd_exit -eq 124 ]; then
+      echo >&2 "beads: hook 'pre-commit' timed out after ${_bd_timeout}s — continuing without beads"
+      _bd_exit=0
+    fi
+  else
+    bd hooks run pre-commit "$@"
+    _bd_exit=$?
+  fi
+  if [ $_bd_exit -eq 3 ]; then
+    echo >&2 "beads: database not initialized — skipping hook 'pre-commit'"
+    _bd_exit=0
+  fi
+  if [ $_bd_exit -ne 0 ]; then exit $_bd_exit; fi
+fi
+# --- END BEADS INTEGRATION v1.0.4 ---
