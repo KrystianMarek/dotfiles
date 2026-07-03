@@ -1,0 +1,13 @@
+
+# >>> grok installer >>>
+export PATH="$HOME/.grok/bin:$PATH"
+fpath=(~/.grok/completions/zsh $fpath)
+autoload -Uz compinit && compinit -C
+# <<< grok installer <<<
+export PATH=/Users/krystian/.local/bin:$PATH
+eval "$(starship init zsh)"
+
+# Added by LM Studio CLI (lms)
+export PATH="$PATH:/Users/krystian/.lmstudio/bin"
+# End of LM Studio CLI section
+
